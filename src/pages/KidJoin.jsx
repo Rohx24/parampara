@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { fetchFamilyById, findChildByKidCode, hashPin, normalizeKidCode } from "../lib/db";
+import { normalizeKidCode, signIn } from "../lib/db";
 import { useSession } from "../context/SessionContext.jsx";
 import AuthShell, { PinInput, authErrorClass, authInputClass, authLabelClass, authPrimaryClass } from "../components/AuthShell.jsx";
 
@@ -19,14 +19,13 @@ export default function KidJoin() {
     setError("");
     setLoading(true);
     try {
-      const child = await findChildByKidCode(normalizeKidCode(kidCode));
-      const family = child ? await fetchFamilyById(child.family_id) : null;
+      const result = await signIn(kidCode, pin);
       // One message for a wrong code or a wrong PIN, so neither can be guessed separately.
-      if (!child || !family || (await hashPin(pin)) !== family.parent_pin_hash) {
+      if (!result) {
         setError("That kid code and PIN don't match. Check them with a parent.");
         return;
       }
-      loginChild({ familyId: family.id, childId: child.id }, child);
+      loginChild(result);
       navigate("/home", { replace: true });
     } catch (err) {
       setError(err?.message || "Something went wrong. Please try again.");

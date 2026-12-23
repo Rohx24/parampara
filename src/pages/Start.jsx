@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useSession } from "../context/SessionContext.jsx";
-import { fetchFamilyById, hashPin } from "../lib/db";
+import { signIn } from "../lib/db";
 import AuthShell, { PinInput, authErrorClass, authPrimaryClass } from "../components/AuthShell.jsx";
 
 // The one sign-in screen. A signed-in child goes straight back in; a remembered
@@ -32,12 +32,12 @@ export default function Start() {
     setError("");
     setLoading(true);
     try {
-      const family = await fetchFamilyById(childProfile?.family_id || session?.familyId);
-      if (!family || (await hashPin(pin)) !== family.parent_pin_hash) {
+      const result = await signIn(childProfile.kid_code, pin);
+      if (!result) {
         setError("That PIN doesn't match. Try again.");
         return;
       }
-      loginChild({ familyId: family.id, childId: childProfile.id }, childProfile);
+      loginChild(result);
       navigate("/home", { replace: true });
     } catch (err) {
       setError(err?.message || "Something went wrong. Please try again.");

@@ -11,21 +11,22 @@ if (!hasSupabase) {
 
 export { hasSupabase };
 
-export const supabase = hasSupabase ? createClient(supabaseUrl, supabaseAnonKey) : null;
+// The signed-in child's token. The database uses it to decide which rows this
+// browser may reach; without it, no family data is readable.
+let sessionToken = null;
 
-const clientCache = new Map();
-
-export function getSupabaseClient(sessionToken) {
-  if (!hasSupabase) return null;
-  if (!sessionToken) return supabase;
-  if (clientCache.has(sessionToken)) return clientCache.get(sessionToken);
-  const client = createClient(supabaseUrl, supabaseAnonKey, {
-    global: {
-      headers: {
-        "x-session-token": sessionToken,
-      },
-    },
-  });
-  clientCache.set(sessionToken, client);
-  return client;
+export function setSessionToken(token) {
+  sessionToken = token || null;
 }
+
+/** fetch, plus the signed-in child's token. Only for our own database and api/ routes. */
+export function fetchWithSession(input, init = {}) {
+  if (!sessionToken) return fetch(input, init);
+  const headers = new Headers(init.headers);
+  if (!headers.has("x-session-token")) headers.set("x-session-token", sessionToken);
+  return fetch(input, { ...init, headers });
+}
+
+export const supabase = hasSupabase
+  ? createClient(supabaseUrl, supabaseAnonKey, { global: { fetch: fetchWithSession } })
+  : null;

@@ -1,4 +1,4 @@
-import { getSupabaseClient, hasSupabase, supabase } from "./supabase";
+import { supabase } from "./supabase";
 
 const WORDS = [
   "MANGO",
@@ -57,7 +57,8 @@ export function normalizeKidCode(value) {
     : "";
 }
 
-export async function hashPin(pin) {
+// Only for accounts kept on this device when no database is configured.
+async function hashPin(pin) {
   const encoder = new TextEncoder();
   const data = encoder.encode(pin);
   const digest = await crypto.subtle.digest("SHA-256", data);
@@ -72,156 +73,80 @@ function makeKidCode() {
   return `${word}-${digits}`;
 }
 
-export async function generateKidCode() {
-  if (!supabase) {
-    const db = readLocalDb();
-    for (let attempt = 0; attempt < 12; attempt += 1) {
-      const code = makeKidCode();
-      const exists = db.children.some((child) => child.kid_code === code);
-      if (!exists) return code;
-    }
-    throw new Error("Unable to generate unique kid code. Try again.");
-  }
-  for (let attempt = 0; attempt < 12; attempt += 1) {
-    const code = makeKidCode();
-    const { data, error } = await supabase
-      .from("children")
-      .select("id")
-      .eq("kid_code", code)
-      .limit(1);
-    if (error) throw error;
-    if (!data || data.length === 0) return code;
-  }
-  throw new Error("Unable to generate unique kid code. Try again.");
-}
-
-export async function createFamilyWithChild({ parentPinHash, child }) {
-  if (!supabase) {
-    const normalizedKidCode = normalizeKidCode(child.kidCode) || makeKidCode();
-    const family = {
-      id: crypto.randomUUID(),
-      parent_pin_hash: parentPinHash,
-      created_at: new Date().toISOString(),
-      last_active_at: new Date().toISOString(),
-    };
-    const childRow = {
-      id: crypto.randomUUID(),
-      family_id: family.id,
-      kid_code: normalizedKidCode,
-      nickname: child.nickname,
-      age: child.age,
-      preferred_language: child.preferredLanguage,
-      onboarding: child.onboarding ?? null,
-      level: child.level ?? "starter",
-      progress_summary: child.progressSummary ?? DEFAULT_PROGRESS,
-      session_token: crypto.randomUUID(),
-      created_at: new Date().toISOString(),
-      last_active_at: new Date().toISOString(),
-    };
-    const db = readLocalDb();
-    db.families.push(family);
-    db.children.push(childRow);
-    writeLocalDb(db);
-    return { family, child: childRow };
-  }
-  const sessionToken = crypto.randomUUID();
-  const { data: family, error: familyError } = await supabase
-    .from("families")
-    .insert({ parent_pin_hash: parentPinHash })
-    .select()
-    .single();
-  if (familyError) throw familyError;
-
-  const childPayload = {
+function createLocalFamily({ pinHash, child }) {
+  const db = readLocalDb();
+  let kidCode = makeKidCode();
+  while (db.children.some((row) => row.kid_code === kidCode)) kidCode = makeKidCode();
+  const now = new Date().toISOString();
+  const family = { id: crypto.randomUUID(), parent_pin_hash: pinHash, created_at: now, last_active_at: now };
+  const childRow = {
+    id: crypto.randomUUID(),
     family_id: family.id,
-    kid_code: child.kidCode,
+    kid_code: kidCode,
     nickname: child.nickname,
     age: child.age,
     preferred_language: child.preferredLanguage,
     onboarding: child.onboarding ?? null,
-    level: child.level ?? "starter",
-    progress_summary: child.progressSummary ?? DEFAULT_PROGRESS,
-    session_token: sessionToken,
+    level: "starter",
+    progress_summary: DEFAULT_PROGRESS,
+    created_at: now,
+    last_active_at: now,
   };
-
-  const { data: childRow, error: childError } = await supabase
-    .from("children")
-    .insert(childPayload)
-    .select()
-    .single();
-  if (childError) throw childError;
-
-  return { family, child: childRow };
+  db.families.push(family);
+  db.children.push(childRow);
+  writeLocalDb(db);
+  return childRow;
 }
 
-export async function fetchChildProfile({ familyId, childId }) {
-  if (!familyId || !childId) return null;
+// The database answers { status: "ok" | "invalid" | "locked", token, child }.
+function readAuthReply({ data, error }) {
+  if (error) throw error;
+  if (data?.status === "locked") throw new Error("Too many tries. Please wait 15 minutes and try again.");
+  return data?.status === "ok" ? { token: data.token, child: data.child } : null;
+}
+
+/** Creates a family with its first child. Returns { token, child }. */
+export async function createFamily({ pin, child }) {
+  if (!supabase) {
+    return { token: "local", child: createLocalFamily({ pinHash: await hashPin(pin), child }) };
+  }
+  const created = readAuthReply(
+    await supabase.rpc("create_family", {
+      p_pin: pin,
+      p_nickname: child.nickname,
+      p_age: child.age,
+      p_language: child.preferredLanguage,
+      p_onboarding: child.onboarding ?? null,
+    })
+  );
+  if (!created) throw new Error("Please check the details and try again.");
+  return created;
+}
+
+/** Checks a kid code and parent PIN. Returns { token, child }, or null if they don't match. */
+export async function signIn(kidCode, pin) {
+  const code = normalizeKidCode(kidCode);
   if (!supabase) {
     const db = readLocalDb();
-    return db.children.find(
-      (child) => child.id === childId && child.family_id === familyId
-    ) || null;
+    const child = db.children.find((row) => row.kid_code === code);
+    const family = child && db.families.find((row) => row.id === child.family_id);
+    if (!family || (await hashPin(pin)) !== family.parent_pin_hash) return null;
+    return { token: "local", child };
   }
-  const { data, error } = await supabase
-    .from("children")
-    .select("*")
-    .eq("id", childId)
-    .eq("family_id", familyId)
-    .single();
+  return readAuthReply(await supabase.rpc("sign_in", { p_kid_code: code, p_pin: pin }));
+}
+
+/** The signed-in child's latest profile, or null if the session is no longer valid. */
+export async function resumeSession(childId) {
+  if (!supabase) return readLocalDb().children.find((child) => child.id === childId) || null;
+  const { data, error } = await supabase.rpc("resume_session");
   if (error) throw error;
   return data;
 }
 
-export async function fetchFamilyById(familyId) {
-  if (!familyId) return null;
-  if (!supabase) {
-    const db = readLocalDb();
-    return db.families.find((family) => family.id === familyId) || null;
-  }
-  const { data, error } = await supabase
-    .from("families")
-    .select("*")
-    .eq("id", familyId)
-    .single();
-  if (error) throw error;
-  return data;
-}
-
-export async function findChildByKidCode(kidCode) {
-  const normalized = normalizeKidCode(kidCode);
-  if (!normalized) return null;
-  if (!supabase) {
-    const db = readLocalDb();
-    return db.children.find((child) => child.kid_code === normalized) || null;
-  }
-  const { data, error } = await supabase
-    .from("children")
-    .select("*")
-    .eq("kid_code", normalized)
-    .single();
-  if (error) throw error;
-  return data;
-}
-
-export async function updateChildOnboarding(childId, onboarding) {
-  if (!childId) return null;
-  if (!supabase) {
-    const db = readLocalDb();
-    const index = db.children.findIndex((child) => child.id === childId);
-    if (index === -1) return { id: childId, onboarding };
-    const updated = { ...db.children[index], onboarding };
-    db.children[index] = updated;
-    writeLocalDb(db);
-    return updated;
-  }
-  const { data, error } = await supabase
-    .from("children")
-    .update({ onboarding })
-    .eq("id", childId)
-    .select()
-    .single();
-  if (error) throw error;
-  return data;
+/** Takes the token directly, because the browser forgets it before this request is sent. */
+export async function signOut(token) {
+  if (supabase && token) await supabase.rpc("sign_out").setHeader("x-session-token", token);
 }
 
 export async function updateProgressSummary(childId, progressSummary) {
@@ -243,44 +168,6 @@ export async function updateProgressSummary(childId, progressSummary) {
     .single();
   if (error) throw error;
   return data;
-}
-
-export async function touchFamily(familyId) {
-  if (!familyId) return;
-  if (!supabase) {
-    const db = readLocalDb();
-    const index = db.families.findIndex((family) => family.id === familyId);
-    if (index === -1) return;
-    db.families[index] = {
-      ...db.families[index],
-      last_active_at: new Date().toISOString(),
-    };
-    writeLocalDb(db);
-    return;
-  }
-  await supabase
-    .from("families")
-    .update({ last_active_at: new Date().toISOString() })
-    .eq("id", familyId);
-}
-
-export async function touchChild(childId) {
-  if (!childId) return;
-  if (!supabase) {
-    const db = readLocalDb();
-    const index = db.children.findIndex((child) => child.id === childId);
-    if (index === -1) return;
-    db.children[index] = {
-      ...db.children[index],
-      last_active_at: new Date().toISOString(),
-    };
-    writeLocalDb(db);
-    return;
-  }
-  await supabase
-    .from("children")
-    .update({ last_active_at: new Date().toISOString() })
-    .eq("id", childId);
 }
 
 export async function logEvent(childId, type, metadata = {}) {
@@ -321,11 +208,6 @@ export async function upsertMistake(childId, mistake) {
     return null;
   }
   return data;
-}
-
-export function getScopedSupabase(sessionToken) {
-  if (!hasSupabase) return null;
-  return getSupabaseClient(sessionToken);
 }
 
 // ─── Session Results ──────────────────────────────────────────────────────────

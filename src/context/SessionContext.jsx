@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { fetchChildProfile, touchChild, touchFamily } from "../lib/db";
+import { resumeSession, signOut } from "../lib/db";
+import { setSessionToken } from "../lib/supabase";
 
 const SESSION_KEY = "paramparaSession";
 const PROFILE_KEY = "paramparaChildProfile";
@@ -31,6 +32,7 @@ const readAnyCachedProfile = () => {
 };
 
 const clearStoredSession = () => {
+  setSessionToken(null);
   if (typeof localStorage === "undefined") return;
   localStorage.removeItem(SESSION_KEY);
 };
@@ -81,7 +83,8 @@ export function SessionProvider({ children }) {
         return;
       }
       const parsed = safeParse(raw);
-      if (!parsed?.familyId || !parsed?.childId || !parsed?.expiresAt) {
+      // Sessions from before tokens existed also end here, and ask for the PIN once.
+      if (!parsed?.token || !parsed?.familyId || !parsed?.childId || !parsed?.expiresAt) {
         clearStoredSession();
         const cached = readAnyCachedProfile();
         if (cached) {
@@ -102,25 +105,18 @@ export function SessionProvider({ children }) {
         setSessionReady(true);
         return;
       }
+      setSessionToken(parsed.token);
       setSession(parsed);
-      const cachedProfile = readCachedProfile(parsed.familyId, parsed.childId);
       let profile = null;
       try {
-        profile = await fetchChildProfile({
-          familyId: parsed.familyId,
-          childId: parsed.childId,
-        });
+        profile = await resumeSession(parsed.childId);
       } catch (error) {
-        profile = null;
+        // Offline: keep going with the saved profile. A session the database
+        // refuses returns null instead, and signs out below.
+        profile = readCachedProfile(parsed.familyId, parsed.childId);
       }
       if (profile) {
         setActiveProfile(profile);
-        await Promise.all([
-          touchFamily(parsed.familyId),
-          touchChild(parsed.childId),
-        ]);
-      } else if (cachedProfile) {
-        setActiveProfile(cachedProfile);
       } else {
         clearStoredSession();
         setSession(null);
@@ -145,31 +141,28 @@ export function SessionProvider({ children }) {
     loadSession();
   }, [loadSession]);
 
-  const loginChild = useCallback((nextSession, profile) => {
+  const loginChild = useCallback(({ token, child }) => {
     const expiresAt = new Date(Date.now() + THIRTY_DAYS_MS).toISOString();
     const payload = {
-      familyId: nextSession.familyId,
-      childId: nextSession.childId,
+      token,
+      familyId: child.family_id,
+      childId: child.id,
       expiresAt,
     };
     if (typeof localStorage !== "undefined") {
       localStorage.setItem(SESSION_KEY, JSON.stringify(payload));
     }
+    setSessionToken(token);
     setSession(payload);
-    if (profile) {
-      setActiveProfile(profile);
-    }
-    Promise.all([
-      touchFamily(nextSession.familyId),
-      touchChild(nextSession.childId),
-    ]).catch(() => undefined);
+    setActiveProfile(child);
   }, [setActiveProfile]);
 
   const logout = useCallback(() => {
+    signOut(session?.token).catch(() => undefined);
     clearStoredSession();
     setSession(null);
     clearActiveProfile();
-  }, [clearActiveProfile]);
+  }, [clearActiveProfile, session?.token]);
 
   // Signs out and forgets the remembered child on this device.
   const switchChild = useCallback(() => {

@@ -1,6 +1,5 @@
 -- Parampara Supabase schema (MVP)
--- NOTE: This is an MVP schema without Supabase Auth.
--- Production must add proper authentication + row-level security.
+-- Base tables. Run this first, then the files in migrations/ in order.
 
 create extension if not exists "pgcrypto";
 
@@ -28,8 +27,7 @@ create table if not exists children (
     'lastStoryId', null,
     'lastGameId', null,
     'lastWritingAt', null
-  ),
-  session_token text
+  )
 );
 
 create index if not exists children_family_id_idx on children(family_id);
@@ -87,27 +85,11 @@ create table if not exists session_results (
 create index if not exists session_results_child_id_idx on session_results(child_id);
 create index if not exists session_results_ts_idx on session_results(child_id, ts desc);
 
--- Row Level Security (MVP)
+-- Row Level Security: on with no policies, so nothing is reachable yet.
+-- Run migrations/20261223000000_lock_down_access.sql next. It adds the sign-in
+-- functions and the policies that give each child access to their own rows.
 alter table families enable row level security;
 alter table children enable row level security;
 alter table events enable row level security;
 alter table mistakes enable row level security;
-
--- MVP policy: open access for demo usage.
--- IMPORTANT: Replace with Supabase Auth + policies scoped to the authenticated user
--- (or use a secure session token + edge functions) before production.
-create policy "mvp_allow_all_families" on families
-  for all using (true) with check (true);
-
-create policy "mvp_allow_all_children" on children
-  for all using (true) with check (true);
-
-create policy "mvp_allow_all_events" on events
-  for all using (true) with check (true);
-
-create policy "mvp_allow_all_mistakes" on mistakes
-  for all using (true) with check (true);
-
 alter table session_results enable row level security;
-create policy "mvp_allow_all_session_results" on session_results
-  for all using (true) with check (true);

@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { createFamilyWithChild, generateKidCode, hashPin } from "../lib/db";
+import { createFamily } from "../lib/db";
 import { useSession } from "../context/SessionContext.jsx";
 import AuthShell, { PinInput, authErrorClass, authInputClass, authLabelClass, authPrimaryClass } from "../components/AuthShell.jsx";
 
@@ -45,20 +45,17 @@ export default function ParentSetup() {
     setLoading(true);
     setError("");
     try {
-      const parentPinHash = await hashPin(pin);
-      const generatedCode = await generateKidCode();
-      const { family, child } = await createFamilyWithChild({
-        parentPinHash,
+      const result = await createFamily({
+        pin,
         child: {
-          kidCode: generatedCode,
           nickname: nickname.trim(),
           age,
           preferredLanguage,
           onboarding: { age, role: "Child", focus: [], vibe: "gentle" },
         },
       });
-      setKidCode(child.kid_code);
-      loginChild({ familyId: family.id, childId: child.id }, child);
+      setKidCode(result.child.kid_code);
+      loginChild(result);
       setStep(3);
     } catch (err) {
       setError(err?.message || "Something went wrong. Please try again.");
