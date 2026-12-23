@@ -88,6 +88,25 @@ test("every answer is told who the characters are, even when only page 0 names t
   assert.equal(shown.match(/whole book/g).length, 1);
 });
 
+test("an answer in the wrong script is asked for again, once", async () => {
+  const hinglish = { found: true, answer: "Crow ne paani upar laane ke liye.", used: [1] };
+  const hindi = { found: true, answer: "Crow ने पानी ऊपर लाने के लिए पत्थर डाले। [1, 2]", used: [1] };
+  const answers = async (language, ...replies) => {
+    aiCalls = [];
+    Object.defineProperty(ai, "found", { configurable: true, get: () => (replies.length > 1 ? replies.shift() : replies[0]) });
+    const { answer } = await (await send(ask, asha, question({ question: "kyon daale?", language }))).json();
+    return [answer, aiCalls.filter((c) => c.body.response_format?.json_schema.schema.properties.found).length];
+  };
+  const fixed = "Crow ने पानी ऊपर लाने के लिए पत्थर डाले।";
+  // The fake model reads ai.found twice per call: once to check for an error, once to reply
+  assert.deepEqual(await answers("Hindi", hinglish, hinglish, hindi), [fixed, 2]);
+  assert.deepEqual(await answers("Hindi", hindi), [fixed, 1]);
+  assert.deepEqual(await answers("English", hindi, hindi, hinglish), [hinglish.answer, 2]);
+  assert.deepEqual(await answers("Hindi", hinglish), [hinglish.answer, 2]);
+  assert.deepEqual(await answers("Hindi", hinglish, hinglish, { found: false, answer: "", used: [] }), [hinglish.answer, 2]);
+  assert.match(aiCalls.at(-1).body.messages[1].content, /Answer in Hindi, in Devanagari script\. Your last try/);
+});
+
 test("an answer without a real source never reaches the child", async () => {
   for (const reply of [
     { found: false, answer: "Because crows like stones", used: [1] },

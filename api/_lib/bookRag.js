@@ -99,6 +99,21 @@ export async function rewriteQuestion(question, history) {
   }
 }
 
+const SCRIPTS = {
+  Hindi: ["Devanagari", /\p{Script=Devanagari}/gu],
+  Tamil: ["Tamil", /\p{Script=Tamil}/gu],
+  Telugu: ["Telugu", /\p{Script=Telugu}/gu],
+  Kannada: ["Kannada", /\p{Script=Kannada}/gu],
+  Malayalam: ["Malayalam", /\p{Script=Malayalam}/gu],
+  English: ["Latin", /\p{Script=Latin}/gu],
+};
+
+/** True when most letters are in the language's own script. A few borrowed words are fine. */
+function inScript(text, language) {
+  const letters = text.match(/\p{L}|\p{M}/gu)?.length ?? 0;
+  return (text.match(SCRIPTS[language][1])?.length ?? 0) * 2 >= letters;
+}
+
 /**
  * Answers from the given scenes only. Returns { answer, pages }, or null when the
  * book does not say. An answer that names no real scene is treated as "does not
@@ -106,14 +121,16 @@ export async function rewriteQuestion(question, history) {
  */
 export async function answerFromScenes({ question, query, scenes, language, age }) {
   if (!scenes.length) return null;
-  const { found, answer, used } = await askForJson({
+  const [script] = SCRIPTS[language];
+  const askBuddy = (reminder = "") => askForJson({
     system: [
       `You are Buddy, a warm helper answering a ${age}-year-old's question about their storybook.`,
       "Use only the numbered scenes. Do not add facts from anywhere else, even if you know this story.",
       "If the scenes do not contain the answer, set found to false, answer to an empty string and used to an empty list.",
       "The whole book scene lists the characters. Use it to call people by their right name and family relation when a page only describes how they look.",
       `Otherwise answer in ${language}, in 1 to 3 short sentences a child that age understands. Keep it gentle.`,
-      "used: the numbers of the scenes the answer came from.",
+      `The family chose ${language}. Always answer in ${language}, written in ${script} script, even when the question or the book is in another language, or the question spells ${language} words in English letters. Never copy the question's language or spelling.`,
+      "used: the numbers of the scenes the answer came from. Never write these numbers in the answer.",
       UNTRUSTED,
     ].join("\n"),
     content: [
@@ -123,6 +140,7 @@ export async function answerFromScenes({ question, query, scenes, language, age 
       }),
       `Question: ${question}`,
       `In English: ${query}`,
+      `Answer in ${language}, in ${script} script.${reminder}`,
     ].join("\n\n"),
     properties: {
       found: { type: "boolean" },
@@ -131,6 +149,14 @@ export async function answerFromScenes({ question, query, scenes, language, age 
     },
     maxTokens: 500,
   });
+  let reply = await askBuddy();
+  if (reply.found && !inScript(reply.answer, language)) {
+    const retry = await askBuddy(` Your last try was not in ${script} script. Write every word in ${script} script.`).catch(() => null);
+    // The first answer is still correct, so it is kept if the retry finds nothing.
+    if (retry?.found && retry.answer.trim()) reply = retry;
+  }
+  const { found, used } = reply;
+  const answer = reply.answer.replace(/\s*\[\d+(?:\s*,\s*\d+)*\]/g, "");
   const sources = used.map((n) => scenes[n - 1]).filter(Boolean);
   if (!found || !answer.trim() || !sources.length) return null;
   const pages = [...new Set(sources.map((s) => s.page_number))].filter((page) => page > 0).sort((a, b) => a - b);
