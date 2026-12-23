@@ -10,9 +10,16 @@ VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
 OPENAI_API_KEY=your_openai_key
 YOUTUBE_API_KEY=your_youtube_key
 ADMIN_TOKEN=a_long_random_string
+ELEVENLABS_API_KEY=your_elevenlabs_key
+ELEVENLABS_VOICE_ID=your_voice_id
 ```
 
 Set the same values in the Vercel project settings.
+
+The two `ELEVENLABS_` values give Buddy a natural voice. Without them, or once the monthly
+allowance is used up, the app uses the device's own voice. On the free plan the voice must be
+one you made with Voice Design: library voices need a paid plan, and the old default voices
+stop working on 31 December 2026.
 
 Never put a secret in a `VITE_` variable: Vite copies those into the website code,
 where anyone can read them. OpenAI and YouTube calls go through the server routes in

@@ -5,7 +5,8 @@ import BookShell from "../components/BookShell.jsx";
 import { useSession } from "../context/SessionContext.jsx";
 import { askBook, getBook } from "../lib/books";
 import { logEvent } from "../lib/db";
-import { getSpeechRecognition, hasVoiceFor, speakText, VOICE_LANGUAGES } from "../lib/voice";
+import { speak, stopSpeaking } from "../lib/speech";
+import { getSpeechRecognition, VOICE_LANGUAGES } from "../lib/voice";
 
 const NOT_IN_BOOK = {
   english: "I couldn't find that in this book. Try asking something else about the story!",
@@ -35,7 +36,7 @@ export default function BookPage() {
       .catch((err) => alive && setLoadError(err.message));
     return () => {
       alive = false;
-      window.speechSynthesis?.cancel();
+      stopSpeaking();
     };
   }, [id]);
 
@@ -88,6 +89,8 @@ function Chat({ book, child, onPage }) {
   const [busy, setBusy] = useState(false);
   const [listening, setListening] = useState(false);
   const [error, setError] = useState("");
+  const [voice, setVoice] = useState(null); // the answer being read aloud: { turn, playing }
+  const [naturalVoice, setNaturalVoice] = useState(false);
   const recognition = useRef(null);
   const latest = useRef(null);
 
@@ -117,7 +120,7 @@ function Chat({ book, child, onPage }) {
         history: turns.filter((t) => t.found).slice(-3).map((t) => ({ question: t.question, answer: t.answer })),
       });
       const answer = reply.found ? reply.answer : NOT_IN_BOOK[languageId];
-      setTurns((current) => [...current, { ...reply, question: asked, answer, speechCode: language.speechCode }]);
+      setTurns((current) => [...current, { ...reply, question: asked, answer, languageId }]);
       if (reply.pages.length) onPage(reply.pages[0]);
       logEvent(child?.id, "book_question", { bookId: book.id, found: reply.found, language: languageId });
     } catch (err) {
@@ -125,6 +128,25 @@ function Chat({ book, child, onPage }) {
       setQuestion(asked);
     } finally {
       setBusy(false);
+    }
+  };
+
+  const hear = async (index) => {
+    if (voice?.turn === index) {
+      stopSpeaking();
+      return;
+    }
+    const turn = turns[index];
+    setError("");
+    const started = speak(turn.answer, turn.languageId, { onEnd: () => setVoice(null) });
+    setVoice({ turn: index, playing: false });
+    const kind = await started;
+    if (kind === "natural") {
+      setNaturalVoice(true);
+      setVoice((now) => (now?.turn === index ? { turn: index, playing: true } : now));
+    } else if (kind === "none") {
+      const { label } = VOICE_LANGUAGES.find((l) => l.id === turn.languageId);
+      setError(`There's no ${label} voice available right now.`);
     }
   };
 
@@ -140,7 +162,7 @@ function Chat({ book, child, onPage }) {
     rec.onerror = () => setError("I couldn't hear that. Try again, or type your question.");
     rec.onend = () => setListening(false);
     recognition.current = rec;
-    window.speechSynthesis?.cancel();
+    stopSpeaking();
     setError("");
     setListening(true);
     rec.start();
@@ -181,11 +203,9 @@ function Chat({ book, child, onPage }) {
                     See page {n}
                   </button>
                 ))}
-                {hasVoiceFor(turn.speechCode) ? (
-                  <button type="button" onClick={() => speakText(turn.answer, turn.speechCode)} className="min-h-11 rounded-full bg-white px-4 text-base font-semibold text-slate-700 shadow-soft">
-                    Hear it
-                  </button>
-                ) : null}
+                <button type="button" onClick={() => hear(i)} className="min-h-11 rounded-full bg-white px-4 text-base font-semibold text-slate-700 shadow-soft">
+                  {voice?.turn !== i ? "Hear it" : voice.playing ? "Stop" : "Getting ready..."}
+                </button>
               </div>
             </div>
           </div>
@@ -222,6 +242,12 @@ function Chat({ book, child, onPage }) {
           </button>
         </div>
       </form>
+      {naturalVoice ? (
+        <p className="mt-4 text-sm text-slate-600">
+          Buddy&apos;s voice is made with AI by{" "}
+          <a href="https://elevenlabs.io" target="_blank" rel="noreferrer" className="underline underline-offset-4">elevenlabs.io</a>
+        </p>
+      ) : null}
     </section>
   );
 }

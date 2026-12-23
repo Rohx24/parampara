@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { resumeSession, signOut } from "../lib/db";
+import { forgetSpeech, stopSpeaking } from "../lib/speech";
 import { setSessionToken } from "../lib/supabase";
 
 const SESSION_KEY = "paramparaSession";
@@ -159,6 +160,8 @@ export function SessionProvider({ children }) {
 
   const logout = useCallback(() => {
     signOut(session?.token).catch(() => undefined);
+    stopSpeaking();
+    forgetSpeech();
     clearStoredSession();
     setSession(null);
     clearActiveProfile();

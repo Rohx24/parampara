@@ -64,7 +64,7 @@ beforeEach(() => {
   aiCalls = [];
   ai = {
     scenes: { scenes: [{ said: "काँव!", summary: "The crow drops a stone in the pot to lift the water." }] },
-    summary: { summary: "A thirsty crow is clever." },
+    characters: { characters: [{ name: "Kaka", who: "the black crow" }], summary: "A thirsty crow is clever." },
     query: { query: "Why did the crow drop stones?" },
     found: { found: true, answer: "पानी ऊपर लाने के लिए।", used: [1] },
   };
@@ -79,6 +79,13 @@ test("a book is read, finished, and answers with the right page", async () => {
   const res = await send(ask, asha, question());
   assert.deepEqual(await res.json(), { found: true, answer: "पानी ऊपर लाने के लिए।", pages: [1] });
   assert.match(aiCalls.at(-1).body.messages[1].content, /^\[1\] \(page 1\) The crow drops a stone/);
+});
+
+test("every answer is told who the characters are, even when only page 0 names them", async () => {
+  await send(ask, asha, question());
+  const shown = aiCalls.at(-1).body.messages[1].content;
+  assert.match(shown, /\(whole book\) The Crow\. A thirsty crow is clever\.\nCharacters: Kaka: the black crow/);
+  assert.equal(shown.match(/whole book/g).length, 1);
 });
 
 test("an answer without a real source never reaches the child", async () => {

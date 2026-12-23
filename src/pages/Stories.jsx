@@ -5,6 +5,7 @@ import { searchAndEnrich, formatDuration, formatViewCount } from "../lib/youtube
 import { rankVideos, buildQuery } from "../lib/lessonRanking";
 import { generateLesson } from "../lib/lessonGenerator";
 import { chatCompletion } from "../lib/openai";
+import { speak, stopSpeaking } from "../lib/speech";
 import { getSpeechRecognition, VOICE_LANGUAGES } from "../lib/voice";
 
 // ─── Constants ───────────────────────────────────────────────────────────────
@@ -838,18 +839,14 @@ function SpeakingPromptCard({ prompt, speechCode, lang }) {
     setListening(true);
     setSpoken("");
     setScore(null);
+    stopSpeaking();
     rec.start();
   };
 
   const stop = () => { recRef.current?.stop(); setListening(false); };
 
   const hear = () => {
-    if (!window.speechSynthesis) return;
-    window.speechSynthesis.cancel();
-    const utt = new SpeechSynthesisUtterance(prompt);
-    utt.lang = speechCode;
-    utt.rate = 0.85;
-    window.speechSynthesis.speak(utt);
+    speak(prompt, VOICE_LANGUAGES.find((l) => l.speechCode === speechCode).id);
   };
 
   return (

@@ -2,7 +2,7 @@ import React, { useState, useMemo, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { openaiSpeak } from "../../lib/openai.js";
-import { speakText } from "../../lib/voice.js";
+import { speak } from "../../lib/speech.js";
 
 // ─── Vocab Bank ───────────────────────────────────────────────────────────────
 
@@ -211,9 +211,9 @@ export default function FlashCardsGame() {
 
   const hear = (text) => {
     const codes = { hindi: "hi-IN", tamil: "ta-IN", telugu: "te-IN", kannada: "kn-IN", malayalam: "ml-IN", english: "en-IN" };
-    // openaiSpeak always uses an English voice, so native words go through speakText.
+    // openaiSpeak always uses an English voice, so native words go through speak.
     if (language !== "english") {
-      speakText(text, codes[language] ?? "hi-IN");
+      speak(text, language in codes ? language : "hindi");
       return;
     }
     openaiSpeak(text, "nova").catch(() => {

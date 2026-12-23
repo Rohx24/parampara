@@ -1,6 +1,6 @@
 import { answerFromScenes, embed, rewriteQuestion } from "../_lib/bookRag.js";
 import { bookRoute } from "../_lib/bookRoute.js";
-import { rpc } from "../_lib/db.js";
+import { rpc, select } from "../_lib/db.js";
 import { json } from "../_lib/guard.js";
 
 const LANGUAGES = new Set(["Hindi", "Tamil", "Telugu", "Kannada", "Malayalam", "English"]);
@@ -24,12 +24,17 @@ export const POST = bookRoute("book-ask", { perMinute: 20, maxChars: 8_000 }, as
 
   const query = await rewriteQuestion(question, history);
   const [vector] = await embed([query]);
-  const scenes = await rpc(request, "search_book", {
-    p_book_id: body.bookId,
-    p_embedding: JSON.stringify(vector),
-    p_query: query,
-    p_limit: 6,
-  });
+  const [found, wholeBook] = await Promise.all([
+    rpc(request, "search_book", {
+      p_book_id: body.bookId,
+      p_embedding: JSON.stringify(vector),
+      p_query: query,
+      p_limit: 6,
+    }),
+    select(request, "book_scenes", { book_id: `eq.${body.bookId}`, page_number: "eq.0", select: "page_number,said,summary" }),
+  ]);
+  // The whole-book scene always goes last, because it says who everyone is.
+  const scenes = [...found.filter((s) => s.page_number > 0), ...wholeBook];
   const result = await answerFromScenes({ question, query, scenes, language: body.language, age });
   return json(200, result ? { found: true, ...result } : { found: false, answer: "", pages: [] });
 });

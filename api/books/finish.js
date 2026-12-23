@@ -13,7 +13,7 @@ export const POST = bookRoute("book-finish", { perMinute: 10, maxChars: 1_000 },
   const scenes = await select(request, "book_scenes", {
     book_id: `eq.${bookId}`,
     page_number: "gte.1",
-    select: "page_number,summary",
+    select: "page_number,said,summary",
     order: "page_number,position",
   });
   if (!scenes.length) return json(422, { error: "Buddy couldn't find a story on these pages. Try clearer pictures." });

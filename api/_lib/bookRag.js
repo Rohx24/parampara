@@ -20,6 +20,7 @@ export async function readPage(image) {
       "Split the page into scenes in reading order. A scene is one panel, or a few panels showing one moment. Use at most 8.",
       "said: every word in that scene, exactly as printed and in its original script. Name the speaker when it is clear, like 'Crow: ...'. Empty if there are no words.",
       "summary: 1 to 3 plain English sentences on who is there, what they do and say, and what the picture shows. Use names when the page gives them.",
+      "In summary, describe each person or animal by how they look: child, adult or elderly, hair, glasses, clothes and colours. Grey hair means an older person, even when drawn small. This is how the same character is recognised on other pages.",
       "Only describe what is on the page. Never guess at names, words you cannot read, or what happens next.",
       "Return no scenes for a blank page, an advert, or a page of publishing details.",
       UNTRUSTED,
@@ -41,15 +42,40 @@ export async function readPage(image) {
   return withEmbeddings(scenes.filter((scene) => scene.summary.trim()).slice(0, 8));
 }
 
-/** One extra "scene" about the whole book, for questions no single page answers. */
+/**
+ * One extra "scene" about the whole book, for questions no single page answers.
+ * Pages are read one at a time, so a character may only be named on a later page.
+ * The cast list here is what tells Buddy that they are the same person throughout.
+ */
 export async function summariseBook(title, scenes) {
-  const { summary } = await askForJson({
-    system: `Summarise this children's book in English in 4 to 6 sentences: the main characters, what happens from start to end, and the lesson if it has one. Use only the scenes given. ${UNTRUSTED}`,
-    content: `Title: ${title}\n\n${scenes.map((s) => `Page ${s.page_number}: ${s.summary}`).join("\n")}`,
-    properties: { summary: TEXT },
-    maxTokens: 600,
+  const { characters, summary } = await askForJson({
+    system: [
+      "These are scenes from one children's book, in order. Each page was described separately, so a character may be named on one page and only described by their looks on another.",
+      "characters: up to 8 main characters. Match them across pages by looks, words and story. Give the name, who they are, and how they look. Words like Paati, Dadi, Nani, Ajji and Ammamma mean grandmother; Thatha, Dada, Nana and Ajja mean grandfather. If two descriptions disagree, trust the page that names them.",
+      "summary: 4 to 6 English sentences on what happens from start to end, and the lesson if there is one, using those names from the first page on.",
+      "Use only the scenes given.",
+      UNTRUSTED,
+    ].join("\n"),
+    content: `Title: ${title}\n\n${scenes
+      .map((s) => `Page ${s.page_number}: ${s.summary}${s.said ? ` Words on the page: ${s.said}` : ""}`)
+      .join("\n")}`,
+    properties: {
+      characters: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: { name: TEXT, who: TEXT },
+          required: ["name", "who"],
+          additionalProperties: false,
+        },
+      },
+      summary: TEXT,
+    },
+    maxTokens: 1200,
   });
-  return withEmbeddings([{ said: "", summary: `${title}. ${summary}` }]);
+  // Kept within the 2000 characters the database stores, so no character is cut off.
+  const cast = characters.slice(0, 8).map((c) => `${c.name}: ${c.who}`.slice(0, 115)).join("; ");
+  return withEmbeddings([{ said: "", summary: `${title}. ${summary}`.slice(0, 1000) + (cast && `\nCharacters: ${cast}`) }]);
 }
 
 async function withEmbeddings(scenes) {
@@ -85,6 +111,7 @@ export async function answerFromScenes({ question, query, scenes, language, age 
       `You are Buddy, a warm helper answering a ${age}-year-old's question about their storybook.`,
       "Use only the numbered scenes. Do not add facts from anywhere else, even if you know this story.",
       "If the scenes do not contain the answer, set found to false, answer to an empty string and used to an empty list.",
+      "The whole book scene lists the characters. Use it to call people by their right name and family relation when a page only describes how they look.",
       `Otherwise answer in ${language}, in 1 to 3 short sentences a child that age understands. Keep it gentle.`,
       "used: the numbers of the scenes the answer came from.",
       UNTRUSTED,

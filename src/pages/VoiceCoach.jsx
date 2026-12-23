@@ -9,6 +9,7 @@ import CoachNotes from "../components/voice/CoachNotes.jsx";
 import PromptCard from "../components/voice/PromptCard.jsx";
 import { useSession } from "../context/SessionContext.jsx";
 import { logEvent, upsertMistake } from "../lib/db";
+import { speak, stopSpeaking } from "../lib/speech";
 import {
   VOICE_LANGUAGES,
   buildFreeTalkNotes,
@@ -21,8 +22,6 @@ import {
   getSpeechRecognition,
   normalizeLanguageId,
   decideNextStep,
-  speakText,
-  checkVoiceFor,
 } from "../lib/voice";
 
 const container = {
@@ -83,12 +82,11 @@ export default function VoiceCoach() {
   const supportsSpeech = useMemo(() => Boolean(getSpeechRecognition()), []);
   const [hasVoice, setHasVoice] = useState(true);
 
-  // Without a device voice for this language, "Hear it" stays silent
-  useEffect(() => {
-    let alive = true;
-    checkVoiceFor(languageMeta.speechCode).then((ok) => { if (alive) setHasVoice(ok); });
-    return () => { alive = false; };
-  }, [languageMeta.speechCode]);
+  const say = async (text) => {
+    const kind = await speak(text, languageMeta.id, { style });
+    if (kind !== "stopped") setHasVoice(kind !== "none");
+  };
+  useEffect(() => stopSpeaking, []);
 
   // Sync language from profile
   useEffect(() => { setLanguage(initialLanguage); }, [initialLanguage]);
@@ -175,7 +173,7 @@ export default function VoiceCoach() {
     if (mode !== "guided" || !activePrompt?.nativeText) return;
     const t = setTimeout(() => {
       if (!recognitionRef.current) {
-        speakText(activePrompt.nativeText, languageMeta.speechCode, style);
+        say(activePrompt.nativeText);
       }
     }, 500);
     return () => clearTimeout(t);
@@ -303,7 +301,7 @@ export default function VoiceCoach() {
     if (requestId !== replyRequestRef.current) return;
     setChatMessages((prev) => [...prev, { role: "assistant", text: reply }]);
     setStatus("Your turn!");
-    if (!recognitionRef.current) speakText(reply, languageMeta.speechCode, style);
+    if (!recognitionRef.current) say(reply);
   };
 
   // ── Speech Recognition ────────────────────────────────────────────────────
@@ -379,6 +377,7 @@ export default function VoiceCoach() {
     recognitionRef.current = rec;
     setIsListening(true);
     setStatus("Listening… speak now!");
+    stopSpeaking(); // so the mic does not hear Buddy
     rec.start();
     logEvent(childProfile?.id, "voice_start", { mode, lang: language, promptId: activePrompt?.id });
   };
@@ -397,7 +396,7 @@ export default function VoiceCoach() {
 
   const handleSpeakPrompt = () => {
     if (!activePrompt?.nativeText) return;
-    speakText(activePrompt.nativeText, languageMeta.speechCode, style);
+    say(activePrompt.nativeText);
   };
 
   const handleRetry = () => {
@@ -555,7 +554,7 @@ export default function VoiceCoach() {
             )}
             {!hasVoice && mode === "guided" && (
               <p className="rounded-2xl bg-buddy-sky/40 px-4 py-3 text-sm font-semibold text-slate-600">
-                🔇 This device has no {languageMeta.label} voice, so Buddy can't read aloud. Read the sentence on screen instead.
+                🔇 There's no {languageMeta.label} voice right now, so Buddy can't read aloud. Read the sentence on screen instead.
               </p>
             )}
             {/* Prompt card (guided mode) */}
