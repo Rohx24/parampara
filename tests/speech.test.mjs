@@ -21,12 +21,11 @@ beforeEach(() => {
   resetRateLimits();
   family = "family-1";
   voiceCalls = [];
-  voiceReply = () => new Response(new Uint8Array([1, 2, 3]));
+  voiceReply = () => Response.json({ request_id: "r", audios: ["AQID"] });
   Object.assign(process.env, {
     VITE_SUPABASE_URL: "https://db.test",
     VITE_SUPABASE_ANON_KEY: "public",
-    ELEVENLABS_API_KEY: "test-voice-value",
-    ELEVENLABS_VOICE_ID: "voice1",
+    SARVAM_API_KEY: "test-voice-value",
   });
 });
 
@@ -40,15 +39,16 @@ const say = (body, origin = `https://${HOST}`) =>
   );
 
 test("each language is asked for by name and comes back as audio", async () => {
-  const codes = { hindi: "hi", tamil: "ta", telugu: "te", kannada: "kn", malayalam: "ml", english: "en" };
+  const codes = { hindi: "hi-IN", tamil: "ta-IN", telugu: "te-IN", kannada: "kn-IN", malayalam: "ml-IN", english: "en-IN" };
   for (const [language, code] of Object.entries(codes)) {
     const res = await say({ text: "வணக்கம்", language });
     assert.equal(res.status, 200);
     assert.equal(res.headers.get("content-type"), "audio/mpeg");
-    assert.equal((await res.arrayBuffer()).byteLength, 3);
+    assert.deepEqual([...new Uint8Array(await res.arrayBuffer())], [1, 2, 3]);
     assert.equal(voiceCalls.at(-1).body.language_code, code);
   }
-  assert.deepEqual(voiceCalls[0].body.inputs, [{ text: "வணக்கம்", voice_id: "voice1" }]);
+  assert.equal(voiceCalls[0].body.text, "வணக்கம்");
+  assert.equal(new Set(voiceCalls.map((c) => c.body.speaker)).size, 6);
 });
 
 test("nothing is spent without a session, from another site, or on bad input", async () => {
@@ -62,10 +62,12 @@ test("nothing is spent without a session, from another site, or on bad input", a
 });
 
 test("a missing key, a used-up allowance or an outage all tell the app to use the device voice", async () => {
-  voiceReply = () => Response.json({ detail: { status: "quota_exceeded" } }, { status: 401 });
+  voiceReply = () => Response.json({ error: { code: "insufficient_quota_error" } }, { status: 402 });
+  assert.equal((await say({ text: "hi", language: "english" })).status, 503);
+  voiceReply = () => Response.json({ audios: [] });
   assert.equal((await say({ text: "hi", language: "english" })).status, 503);
   voiceReply = () => { throw new Error("down"); };
   assert.equal((await say({ text: "hi", language: "english" })).status, 503);
-  delete process.env.ELEVENLABS_VOICE_ID;
+  delete process.env.SARVAM_API_KEY;
   assert.equal((await say({ text: "hi", language: "english" })).status, 503);
 });

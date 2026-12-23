@@ -3,7 +3,7 @@ import { checkVoiceFor, speakText, VOICE_LANGUAGES } from "./voice";
 
 // Natural speech from /api/speech, or the device's own voice when that is
 // unavailable. Audio is kept on the device, so hearing something again is
-// instant and does not use up the monthly allowance.
+// instant and does not use up any credit.
 
 const CACHE = "buddy-voice-v1";
 const PAUSE_AFTER_FAILURE_MS = 5 * 60_000;

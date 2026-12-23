@@ -245,7 +245,7 @@ function Chat({ book, child, onPage }) {
       {naturalVoice ? (
         <p className="mt-4 text-sm text-slate-600">
           Buddy&apos;s voice is made with AI by{" "}
-          <a href="https://elevenlabs.io" target="_blank" rel="noreferrer" className="underline underline-offset-4">elevenlabs.io</a>
+          <a href="https://www.sarvam.ai" target="_blank" rel="noreferrer" className="underline underline-offset-4">Sarvam</a>
         </p>
       ) : null}
     </section>

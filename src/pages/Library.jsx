@@ -222,7 +222,7 @@ function AddBook({ onCancel }) {
         </ol>
       ) : null}
       <p className="text-sm text-slate-600">
-        Only your family can open this book. Its pages are sent to OpenAI so Buddy can read them, and answers you play aloud are voiced by ElevenLabs.
+        Only your family can open this book. Its pages are sent to OpenAI so Buddy can read them, and answers you play aloud are voiced by Sarvam.
       </p>
       {error ? <p role="alert" className={authErrorClass}>{error}</p> : null}
       <button type="submit" disabled={!ready} className={authPrimaryClass}>Let Buddy read it</button>
