@@ -16,7 +16,7 @@ const MAX_TEXT = 1200;
 // Reads text aloud with Sarvam. Body: { text, language }. Replies with an MP3.
 // Any failure is a 503, and the browser then uses the device's own voice.
 export async function POST(request) {
-  const refused = guard(request, "speech", 30);
+  const refused = guard(request, "speech", 60);
   if (refused) return refused;
   const key = process.env.SARVAM_API_KEY;
   if (!key) return json(503, { error: "Voice is not configured" });

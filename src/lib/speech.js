@@ -1,4 +1,5 @@
 import { fetchWithSession } from "./supabase";
+import { speechPieces } from "./speechPieces";
 import { checkVoiceFor, speakText, VOICE_LANGUAGES } from "./voice";
 
 // Natural speech from /api/speech, or the device's own voice when that is
@@ -68,29 +69,42 @@ export async function speak(text, language, { style = "gentle", onEnd } = {}) {
     onCurrentEnd?.();
     onCurrentEnd = null;
   };
-  const blob = await getAudio(text, language).catch(() => null);
-  if (mine !== current) return "stopped";
-  if (blob) {
+  const pieces = speechPieces(text);
+  const load = (i) => (i < pieces.length ? getAudio(pieces[i], language).catch(() => null) : null);
+
+  // Plays piece i while the next one loads. False when it can't be played.
+  const playPiece = async (i, loading) => {
+    const blob = await loading;
+    if (mine !== current || !blob) return false;
     const url = URL.createObjectURL(blob);
+    const next = load(i + 1);
     player.src = url;
-    player.onended = () => {
+    player.onended = async () => {
       URL.revokeObjectURL(url);
-      finish();
+      if (mine !== current) return;
+      if (i + 1 === pieces.length) finish();
+      else if (!(await playPiece(i + 1, next)) && mine === current) await useDevice(i + 1);
     };
     try {
       await player.play();
-      return "natural";
+      return true;
     } catch {
       URL.revokeObjectURL(url);
-      if (mine !== current) return "stopped";
+      return false;
     }
-  }
-  const { speechCode } = VOICE_LANGUAGES.find((l) => l.id === language);
-  const hasDeviceVoice = await checkVoiceFor(speechCode);
-  if (mine !== current) return "stopped";
-  if (hasDeviceVoice) speakText(text, speechCode, style);
-  finish();
-  return hasDeviceVoice ? "device" : "none";
+  };
+  // Reads everything from piece i onwards with the device's own voice.
+  const useDevice = async (i) => {
+    const { speechCode } = VOICE_LANGUAGES.find((l) => l.id === language);
+    const hasDeviceVoice = await checkVoiceFor(speechCode);
+    if (mine !== current) return "stopped";
+    if (hasDeviceVoice) speakText(pieces.slice(i).join(" "), speechCode, style);
+    finish();
+    return hasDeviceVoice ? "device" : "none";
+  };
+
+  if (pieces.length && (await playPiece(0, load(0)))) return "natural";
+  return mine === current ? useDevice(0) : "stopped";
 }
 
 /** Removes saved audio, which can include a family's own stories. */

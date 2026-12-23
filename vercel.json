@@ -1,7 +1,7 @@
 {
   "functions": {
     "api/books/*.js": { "maxDuration": 60 },
-    "api/speech.js": { "maxDuration": 60 }
+    "api/speech.js": { "maxDuration": 60, "regions": ["bom1"] }
   },
   "rewrites": [
     { "source": "/((?!api/).*)", "destination": "/index.html" }
