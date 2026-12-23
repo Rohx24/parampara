@@ -7,6 +7,12 @@ import { addBook, deleteBook, listBooks } from "../lib/books";
 import { MAX_PAGES, openPages } from "../lib/pageImages";
 import { hasSupabase } from "../lib/supabase";
 
+const STEPS = [
+  { title: "Add a book", text: "Upload a comic or storybook you loved, as a PDF or photos of its pages." },
+  { title: "Buddy reads it", text: "Buddy goes through every page, the words and the pictures." },
+  { title: "Your child asks", text: "They type or speak a question. Buddy answers in their language and shows the page." },
+];
+
 export default function Library() {
   const [books, setBooks] = useState(null);
   const [error, setError] = useState("");
@@ -36,21 +42,25 @@ export default function Library() {
       backTo="/home"
       backLabel="Home"
       title="Family Books"
-      subtitle="Add a comic or storybook your family loves. Buddy reads it, then answers questions from its pages."
+      subtitle="Share the comics you grew up with. Your child can ask Buddy anything about the story, in the language they're learning."
+      centered
     >
       {!hasSupabase ? (
         <p className={authErrorClass}>Family Books needs the online database, which isn&apos;t set up here.</p>
       ) : (
         <>
+          {adding || books?.length === 0 ? <HowItWorks /> : null}
           {adding ? (
             <AddBook onCancel={() => setAdding(false)} />
           ) : (
-            <button type="button" onClick={() => setAdding(true)} className={`${authPrimaryClass} sm:w-auto sm:px-8`}>
-              Add a book
-            </button>
+            <div className="flex justify-center">
+              <button type="button" onClick={() => setAdding(true)} className={`${authPrimaryClass} sm:w-auto sm:px-8`}>
+                Add a book
+              </button>
+            </div>
           )}
           {error ? (
-            <div className="mt-6">
+            <div className="mt-6 text-center">
               <p className={authErrorClass}>{error}</p>
               <button type="button" onClick={load} className="mt-2 min-h-12 text-base font-semibold text-buddy-grape underline-offset-4 hover:underline">
                 Try again
@@ -64,13 +74,36 @@ export default function Library() {
   );
 }
 
+function HowItWorks() {
+  return (
+    <section aria-label="How it works" className="mb-8">
+      <ol className="grid gap-5 sm:grid-cols-3 sm:gap-6">
+        {STEPS.map((step, i) => (
+          <li key={step.title} className="flex gap-3 sm:flex-col sm:items-center sm:text-center">
+            <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-buddy-mint font-display text-lg font-semibold text-buddy-cocoa">
+              {i + 1}
+            </span>
+            <div>
+              <h2 className="font-display text-lg font-semibold text-buddy-cocoa">{step.title}</h2>
+              <p className="mt-1 text-base text-slate-600">{step.text}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <p className="mx-auto mt-6 max-w-2xl text-center text-base text-slate-600">
+        Try &ldquo;Who is this story about?&rdquo; or &ldquo;What happened at the end?&rdquo; If the answer isn&apos;t in the book, Buddy says so.
+      </p>
+    </section>
+  );
+}
+
 function Shelf({ books, failed, onDelete }) {
-  if (!books) return failed ? null : <p className="mt-8 text-base text-slate-600">Opening your bookshelf...</p>;
+  if (!books) return failed ? null : <p className="mt-8 text-center text-base text-slate-600">Opening your bookshelf...</p>;
   if (!books.length) {
-    return <p className="mt-8 text-base text-slate-600">No books yet. Add the first one as a PDF or photos of the pages.</p>;
+    return <p className="mt-8 text-center text-base text-slate-600">No books on your shelf yet.</p>;
   }
   return (
-    <ul className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-6 lg:grid-cols-4">
+    <ul className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-6">
       {books.map((book) => {
         const ready = book.status === "ready";
         const card = (
@@ -149,7 +182,7 @@ function AddBook({ onCancel }) {
     let label = "Opening your book...";
     if (total) label = done === total ? "Remembering the whole story..." : `Buddy has read ${done} of ${total} pages`;
     return (
-      <div className="max-w-xl rounded-3xl border border-white/60 bg-white/85 p-5 shadow-card sm:p-8">
+      <div className="mx-auto max-w-xl rounded-3xl border border-white/60 bg-white/85 p-5 shadow-card sm:p-8">
         <p role="status" className="font-display text-xl font-semibold text-buddy-cocoa">{label}</p>
         <div className="mt-4 h-3 overflow-hidden rounded-full bg-slate-200" aria-hidden="true">
           <div
@@ -163,7 +196,7 @@ function AddBook({ onCancel }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="max-w-xl space-y-5 rounded-3xl border border-white/60 bg-white/85 p-5 shadow-card sm:p-8">
+    <form onSubmit={handleSubmit} className="mx-auto max-w-xl space-y-5 rounded-3xl border border-white/60 bg-white/85 p-5 shadow-card sm:p-8">
       <label className={authLabelClass}>
         <span>Name of the book</span>
         <input type="text" maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} className={authInputClass} autoFocus />
