@@ -77,9 +77,9 @@ export default function Library() {
 function HowItWorks() {
   return (
     <section aria-label="How it works" className="mb-8">
-      <ol className="grid gap-5 sm:grid-cols-3 sm:gap-6">
+      <ol className="grid gap-4 sm:grid-cols-3">
         {STEPS.map((step, i) => (
-          <li key={step.title} className="flex gap-3 sm:flex-col sm:items-center sm:text-center">
+          <li key={step.title} className="flex gap-3 rounded-2xl border border-white/60 bg-white/85 p-5 shadow-card sm:flex-col sm:items-center sm:text-center">
             <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-buddy-mint font-display text-lg font-semibold text-buddy-cocoa">
               {i + 1}
             </span>
