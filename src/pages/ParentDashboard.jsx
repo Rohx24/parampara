@@ -132,10 +132,11 @@ function computeStreak(events, sessions) {
 /** Compute module completion counts from real data. */
 function computeModules(events, sessions) {
   const voiceAdvances = events.filter((e) => e.type === "voice_advance").length;
+  const bookQuestions = events.filter((e) => e.type === "book_question").length;
   return [
     { label: "Voice Practice",  done: voiceAdvances,   total: 20, icon: "🎤" },
     { label: "YouTube Lessons", done: 0,               total: 10, icon: "🎬" },
-    { label: "Story Builder",   done: sessions.length, total: 10, icon: "✨" },
+    { label: "Family Books",    done: bookQuestions,   total: 10, icon: "📚" },
     { label: "Games",           done: 0,               total: 15, icon: "🎮" },
   ];
 }
@@ -214,7 +215,7 @@ function buildEmptyData(profile) {
     modules: [
       { label: "Voice Practice",  done: 0, total: 20, icon: "🎤" },
       { label: "YouTube Lessons", done: 0, total: 10, icon: "🎬" },
-      { label: "Story Builder",   done: 0, total: 10, icon: "✨" },
+      { label: "Family Books",    done: 0, total: 10, icon: "📚" },
       { label: "Games",           done: 0, total: 15, icon: "🎮" },
     ],
     topicsCovered: [], topicsNext: ALL_TOPICS.slice(0, 4),
@@ -266,7 +267,7 @@ export default function ParentDashboard() {
       fetchMistakesForChild(childId, 30),
       fetchEventsForChild(
         childId,
-        ["voice_transcript", "voice_feedback", "voice_advance", "voice_session", "quiz_complete"],
+        ["voice_transcript", "voice_feedback", "voice_advance", "voice_session", "quiz_complete", "book_question"],
         since90,
         500
       ),
@@ -357,7 +358,7 @@ Rules: No salutation like 'Dear Parents'. No closing signature. Each value is a 
 You ONLY answer questions about:
 1. ${nickname}'s learning progress in BashaBuddy
 2. How to support language learning at home
-3. How specific BashaBuddy features work (Voice Coach, YouTube Lessons, Story Builder, Games, Parent Dashboard)
+3. How specific BashaBuddy features work (Voice Coach, YouTube Lessons, Family Books, Games, Parent Dashboard)
 4. Vocabulary, pronunciation, fluency tips for ${data.lang}-English learners aged ${data.age}
 5. Interpreting the skill scores and activity data shown in the Parent Dashboard
 
@@ -725,7 +726,6 @@ Be warm, supportive, specific, and concise. Under 120 words per reply.`;
                 {[
                   { label: "🎤 Voice Coach",       sessions: 12, mins: 48, pct: 80 },
                   { label: "🎬 YouTube Lessons",   sessions: 4,  mins: 32, pct: 55 },
-                  { label: "✨ Story Builder",     sessions: 6,  mins: 25, pct: 45 },
                   { label: "🎮 Games",             sessions: 8,  mins: 18, pct: 35 },
                 ].map((row) => (
                   <div key={row.label} className="flex items-center gap-4">

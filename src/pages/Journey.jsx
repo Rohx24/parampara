@@ -330,7 +330,7 @@ function SceneWelcome({ nickname, onNext, accent }) {
           {[
             { icon: "🎬", label: "Real YouTube Videos", bg: "bg-red-50" },
             { icon: "🎤", label: "Voice + Score",       bg: "bg-purple-50" },
-            { icon: "✨", label: "AI Story Builder",    bg: "bg-amber-50" },
+            { icon: "📚", label: "Family Books",        bg: "bg-amber-50" },
             { icon: "🎮", label: "Word Games",          bg: "bg-green-50" },
           ].map((f, i) => (
             <motion.div
@@ -578,7 +578,7 @@ function SceneComplete({ nickname, prefs, accent }) {
           {[
             { to: "/stories",   icon: "🎬", label: "Watch a Lesson" },
             { to: "/voice",     icon: "🎤", label: "Talk to Buddy" },
-            { to: "/make-story",icon: "✨", label: "Make a Story" },
+            { to: "/library",   icon: "📚", label: "Family Books" },
             { to: "/games",     icon: "🎮", label: "Play Games" },
           ].map((a) => (
             <motion.div key={a.to} whileHover={{ y: -3, scale: 1.03 }} whileTap={{ scale: 0.97 }}>

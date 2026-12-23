@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import { resetRateLimits } from "../api/_lib/guard.js";
 import { POST as chat } from "../api/openai/chat.js";
-import { POST as embeddings } from "../api/openai/embeddings.js";
 import { POST as fineTune } from "../api/openai/fine-tune.js";
 import { POST as youtube } from "../api/youtube.js";
 
@@ -83,12 +82,6 @@ test("rate limit applies per address", async () => {
   for (let i = 0; i < 40; i += 1) assert.equal((await chat(request({ messages }))).status, 200);
   assert.equal((await chat(request({ messages }))).status, 429);
   assert.equal((await chat(request({ messages }, { "x-forwarded-for": "2.2.2.2" }))).status, 200);
-});
-
-test("embeddings use a fixed model and limit input size", async () => {
-  await embeddings(request({ input: "hello", model: "other" }));
-  assert.equal(JSON.parse(calls[0].init.body).model, "text-embedding-3-small");
-  assert.equal((await embeddings(request({ input: "x".repeat(4001) }))).status, 400);
 });
 
 test("youtube always forces safe search and keeps the key off the client", async () => {

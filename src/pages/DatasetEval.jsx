@@ -49,7 +49,7 @@ const GENRES = [
 
 const AGE_GROUPS = ["5–7", "8–11", "12–15"];
 
-// ─── Prompt builders (match production MakeStory prompts) ─────────────────────
+// ─── Prompt builders ──────────────────────────────────────────────────────────
 
 const LANG_LABELS = {
   hindi: "Hindi", tamil: "Tamil", telugu: "Telugu", kannada: "Kannada", english: "English",
@@ -815,8 +815,7 @@ export default function DatasetEval() {
             </h3>
             <p className="mt-1 text-sm text-slate-500 max-w-xl">
               Convert generated story–quiz pairs into OpenAI fine-tune training examples
-              (JSONL), upload them, and start a fine-tune job. The resulting custom model
-              will be used automatically for story generation in Make My Story.
+              (JSONL), upload them, and start a fine-tune job.
             </p>
           </div>
 
@@ -825,7 +824,6 @@ export default function DatasetEval() {
               <div>
                 <p className="text-xs font-bold text-green-700 uppercase tracking-wider">Active Fine-Tuned Model</p>
                 <p className="text-xs text-green-600 font-mono mt-0.5 break-all">{ftModelId}</p>
-                <p className="text-xs text-green-500 mt-1">Make My Story will use this model automatically.</p>
               </div>
               <button type="button" onClick={clearFineTuneModel}
                 className="rounded-full bg-white border border-green-200 px-3 py-1 text-xs font-semibold text-slate-600 shrink-0">

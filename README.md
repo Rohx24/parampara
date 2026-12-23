@@ -20,9 +20,29 @@ where anyone can read them. OpenAI and YouTube calls go through the server route
 
 ## Database
 
-See `supabase/parampara_schema.sql` for the MVP schema + RLS policies.
-These policies are intentionally permissive for demo use and must be hardened
-with Supabase Auth (or secure session tokens via edge functions) before production.
+For a new Supabase project, run `supabase/parampara_schema.sql` in the SQL editor, then
+the files in `supabase/migrations/` in order. An existing database only needs the
+migrations it has not had yet.
+
+The public key alone gives no access to any family's data. `sign_in` checks the kid code
+and PIN inside the database and returns a session token, and each token can only reach its
+own child's rows. Wrong PINs are limited to 5 per kid code every 15 minutes.
+
+`npm run test:db` checks these rules on a throwaway local Postgres (needs `initdb` and
+`psql` on your PATH).
+
+## Family Books
+
+Parents upload a comic (PDF or photos, up to 60 pages) and children ask questions about it.
+
+- **Reading** (`api/books/page.js`): the browser turns each page into a JPEG. The model
+  splits it into scenes, with the printed words and an English description. Each scene is
+  embedded and saved.
+- **Asking** (`api/books/ask.js`): the question is rewritten in English, `search_book`
+  combines meaning and word search, and the model answers from the top 6 scenes only. An
+  answer that names no real scene is shown as "not in this book".
+- The prompts and steps are in `api/_lib/bookRag.js`.
+- Limits per family: 10 books and 200 page reads a day.
 
 ## Games
 

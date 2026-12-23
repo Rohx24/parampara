@@ -13,7 +13,8 @@ import WordScrambleGame from "./games/WordScramble/WordScrambleGame.jsx";
 import SpellingBeeGame from "./games/SpellingBee/SpellingBeeGame.jsx";
 import WordMatchGame from "./games/WordMatch/WordMatchGame.jsx";
 import VoiceCoach from "./pages/VoiceCoach.jsx";
-import MakeStory from "./pages/MakeStory.jsx";
+import Library from "./pages/Library.jsx";
+import BookPage from "./pages/BookPage.jsx";
 import ParentDashboard from "./pages/ParentDashboard.jsx";
 import OutcomeDashboard from "./pages/OutcomeDashboard.jsx";
 import Start from "./pages/Start.jsx";
@@ -284,7 +285,8 @@ function App() {
         <Route path="/stories" element={<Stories />} />
         <Route path="/stories/:id" element={<StoryPlayer />} />
         <Route path="/voice" element={<VoiceCoach />} />
-        <Route path="/make-story" element={<MakeStory />} />
+        <Route path="/library" element={<Library />} />
+        <Route path="/library/:id" element={<BookPage />} />
         <Route path="/games" element={<Games />} />
         <Route path="/games/letter-match" element={<LetterMatchGame />} />
         <Route path="/games/flash-cards" element={<FlashCardsGame />} />
@@ -482,14 +484,14 @@ function LandingPage() {
                 to: "/voice",
               },
               {
-                icon: "✨",
+                icon: "📚",
                 bg: "bg-amber-50",
                 iconBg: "bg-amber-100",
-                title: "Story Builder",
-                desc: "Type any idea and AI writes a personalised story in 6 languages with a comprehension quiz at the end.",
-                badge: "GPT-4o",
+                title: "Family Books",
+                desc: "Upload the comics you grew up with. Your child asks questions, and Buddy answers from the book and shows the page.",
+                badge: "Your books",
                 badgeColor: "bg-amber-100 text-amber-600",
-                to: "/make-story",
+                to: "/library",
               },
               {
                 icon: "🎮",

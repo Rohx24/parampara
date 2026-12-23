@@ -81,24 +81,6 @@ export async function chatCompletion(
 }
 
 /**
- * Create an embedding vector for a text string using text-embedding-3-small.
- * Returns a Float32Array (1536-dimensional).
- */
-export async function createEmbedding(text) {
-  const res = await fetch(`${BASE_URL}/embeddings`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ input: text }),
-  });
-  if (!res.ok) {
-    const err = await res.text().catch(() => res.statusText);
-    throw new Error(`OpenAI embedding ${res.status}: ${err}`);
-  }
-  const data = await res.json();
-  return data.data[0].embedding; // number[]
-}
-
-/**
  * Fine-tuning runs on the server and needs the admin token, which is kept only
  * for this browser tab.
  */
@@ -143,49 +125,4 @@ export function createFineTuneJob(trainingFileId, suffix = "bashabuddy") {
  */
 export function getFineTuneJob(jobId) {
   return fineTuneRequest({ action: "status", jobId });
-}
-
-/**
- * Streaming chat completion. Calls onChunk(text) for every token received.
- * Returns a promise that resolves when the stream ends.
- */
-export async function streamCompletion(
-  messages,
-  onChunk,
-  { model = "gpt-4o-mini", temperature = 0.8, max_tokens = 700 } = {}
-) {
-  const res = await fetch(`${BASE_URL}/chat`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ model, messages, temperature, max_tokens, stream: true }),
-  });
-  if (!res.ok) {
-    const err = await res.text().catch(() => res.statusText);
-    throw new Error(`OpenAI ${res.status}: ${err}`);
-  }
-
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = "";
-
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split("\n");
-    buffer = lines.pop() ?? "";
-
-    for (const line of lines) {
-      if (!line.startsWith("data: ")) continue;
-      const payload = line.slice(6).trim();
-      if (payload === "[DONE]") return;
-      try {
-        const json = JSON.parse(payload);
-        const chunk = json.choices?.[0]?.delta?.content;
-        if (chunk) onChunk(chunk);
-      } catch {
-        // skip malformed SSE chunks
-      }
-    }
-  }
 }

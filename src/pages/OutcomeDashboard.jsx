@@ -14,7 +14,7 @@
  *   - Recent sessions table
  *
  * Data is read from localStorage key: bbashabuddy_session_results_${childId}
- * Written by MakeStory.jsx when a quiz session completes.
+ * Written when a quiz session completes. No page writes these at the moment.
  */
 
 import React, { useEffect, useState, useMemo } from "react";
@@ -468,9 +468,9 @@ export default function OutcomeDashboard() {
             )}
           </div>
           <div className="flex gap-2 flex-wrap">
-            <Link to="/make-story"
+            <Link to="/library"
               className="inline-flex min-h-[44px] items-center rounded-full bg-buddy-grape px-4 py-2 text-xs font-semibold text-white shadow-soft sm:min-h-0 transition hover:-translate-y-0.5">
-              Make a Story ✨
+              Family Books 📚
             </Link>
             <Link to="/home"
               className="inline-flex min-h-[44px] items-center rounded-full bg-white/80 px-4 py-2 text-xs font-semibold text-slate-600 shadow-soft sm:min-h-0 transition hover:-translate-y-0.5">
@@ -496,12 +496,11 @@ export default function OutcomeDashboard() {
             <div className="text-5xl mb-3">📊</div>
             <h2 className="font-display text-xl font-bold text-buddy-cocoa">No sessions recorded yet</h2>
             <p className="mt-2 text-sm text-slate-500 max-w-md mx-auto">
-              Complete at least one story + quiz session in <strong>Make My Story</strong> to see
-              your real accuracy, words read, and language breakdown here.
+              Results from story quizzes show up here. Meanwhile, ask Buddy about one of your books.
             </p>
-            <Link to="/make-story"
+            <Link to="/library"
               className="mt-5 inline-block rounded-full bg-buddy-grape px-6 py-2.5 text-sm font-semibold text-white shadow-soft transition hover:-translate-y-0.5">
-              Make My First Story ✨
+              Open Family Books 📚
             </Link>
           </motion.div>
         )}

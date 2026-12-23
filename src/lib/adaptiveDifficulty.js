@@ -33,7 +33,7 @@ function readLocalVoiceMistakes(childId) {
   }
 }
 
-/** Read story-session quiz mistakes stored by MakeStory (word → count map). */
+/** Read story-session quiz mistakes (word → count map). */
 function readLocalQuizMistakes(childId) {
   if (!childId || typeof localStorage === "undefined") return {};
   try {
