@@ -101,7 +101,7 @@ const STEPS_PARENT = [
     path: "/parent-dashboard",
     emoji: "📊",
     title: "Parent Dashboard",
-    body: "The tabs across the top switch between Overview, Skills, Activity chart, AI Report, and the NLP Tech explanation.",
+    body: "The tabs across the top switch between Overview, Skills, Activity, AI Report, and Ask AI Coach.",
     beacon: { top: "18%", left: "50%", label: "Dashboard tabs are up here!" },
     color: "#7B6CF6",
   },

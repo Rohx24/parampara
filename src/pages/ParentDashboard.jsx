@@ -65,7 +65,7 @@ function computeDailyMins(events, sessions) {
 
 /**
  * Compute all 5 skill scores from real data.
- * Returns [{label, score, color, nlpNote}]
+ * Returns [{label, score, color}]
  */
 function computeSkills(mistakes, events, sessions) {
   // ── Pronunciation: avg score from voice_feedback events ────────────────────
@@ -102,11 +102,11 @@ function computeSkills(mistakes, events, sessions) {
   const reading = Math.min(100, sessions.length * 20);
 
   return [
-    { label: "Pronunciation", score: pronunciation, color: "#7B6CF6", nlpNote: "ASR similarity scoring (Levenshtein)" },
-    { label: "Vocabulary",    score: vocabulary,    color: "#FF7D6B", nlpNote: "Keyword coverage F1 metric" },
-    { label: "Comprehension", score: comprehension, color: "#22c55e", nlpNote: "GPT-4o abstractive QA eval" },
-    { label: "Fluency",       score: fluency,       color: "#f59e0b", nlpNote: "Word-per-minute & hesitation" },
-    { label: "Reading",       score: reading,       color: "#06b6d4", nlpNote: "Story completion tracking" },
+    { label: "Pronunciation", score: pronunciation, color: "#7B6CF6" },
+    { label: "Vocabulary",    score: vocabulary,    color: "#FF7D6B" },
+    { label: "Comprehension", score: comprehension, color: "#22c55e" },
+    { label: "Fluency",       score: fluency,       color: "#f59e0b" },
+    { label: "Reading",       score: reading,       color: "#06b6d4" },
   ];
 }
 
@@ -206,11 +206,11 @@ function buildEmptyData(profile) {
     mins: [0, 0, 0, 0, 0, 0, 0],
     totalMins: 0, avgMins: 0,
     skills: [
-      { label: "Pronunciation", score: 0, color: "#7B6CF6", nlpNote: "ASR similarity scoring (Levenshtein)" },
-      { label: "Vocabulary",    score: 0, color: "#FF7D6B", nlpNote: "Keyword coverage F1 metric" },
-      { label: "Comprehension", score: 0, color: "#22c55e", nlpNote: "GPT-4o abstractive QA eval" },
-      { label: "Fluency",       score: 0, color: "#f59e0b", nlpNote: "Word-per-minute & hesitation" },
-      { label: "Reading",       score: 0, color: "#06b6d4", nlpNote: "Story completion tracking" },
+      { label: "Pronunciation", score: 0, color: "#7B6CF6" },
+      { label: "Vocabulary",    score: 0, color: "#FF7D6B" },
+      { label: "Comprehension", score: 0, color: "#22c55e" },
+      { label: "Fluency",       score: 0, color: "#f59e0b" },
+      { label: "Reading",       score: 0, color: "#06b6d4" },
     ],
     modules: [
       { label: "Voice Practice",  done: 0, total: 20, icon: "🎤" },
@@ -222,17 +222,6 @@ function buildEmptyData(profile) {
     profile, hasActivity: false, streak: 0,
   };
 }
-
-// ─── NLP Model tags ───────────────────────────────────────────────────────────
-
-const NLP_MODELS = [
-  { label: "Speech Recognition", tech: "Web Speech API (ASR)", desc: "Chrome's on-device ASR processes voice input for pronunciation scoring.", color: "bg-purple-100 text-purple-700", icon: "🎤" },
-  { label: "Text Similarity",    tech: "Levenshtein Distance", desc: "Character-level edit distance computes similarity between expected and spoken text — analogous to ROUGE/F1.", color: "bg-blue-100 text-blue-700", icon: "📐" },
-  { label: "Comprehension QA",   tech: "GPT-4o-mini (Decoder)", desc: "Autoregressive transformer generates and evaluates open-ended comprehension questions.", color: "bg-green-100 text-green-700", icon: "🧠" },
-  { label: "Lesson Generation",  tech: "Prompt Engineering",   desc: "Structured JSON prompt with persona pattern, chain-of-thought constraints, and output schema control.", color: "bg-amber-100 text-amber-700", icon: "⚡" },
-  { label: "Story Generation",   tech: "GPT Streaming (SSE)",  desc: "Server-sent events stream tokens for real-time story generation across 6 languages.", color: "bg-pink-100 text-pink-700", icon: "✨" },
-  { label: "Text-to-Speech",     tech: "Web Speech TTS",       desc: "Browser-native TTS with language-specific voice selection (hi-IN, ta-IN, te-IN, kn-IN, ml-IN).", color: "bg-teal-100 text-teal-700", icon: "🔊" },
-];
 
 // ─── Colour helpers ───────────────────────────────────────────────────────────
 
@@ -401,7 +390,6 @@ Be warm, supportive, specific, and concise. Under 120 words per reply.`;
     { id: "activity",  label: "📅 Activity" },
     { id: "ai-report", label: "🤖 AI Report" },
     { id: "ai-chat",   label: "💬 Ask AI Coach" },
-    { id: "tech",      label: "🔬 NLP Tech" },
   ];
 
   return (
@@ -575,9 +563,6 @@ Be warm, supportive, specific, and concise. Under 120 words per reply.`;
                     </span>
                   ))}
                 </div>
-                <p className="mt-2 text-[11px] text-amber-600">
-                  Detected using keyword matching + Levenshtein similarity scoring (NLP Module 2)
-                </p>
               </motion.div>
             )}
 
@@ -622,19 +607,14 @@ Be warm, supportive, specific, and concise. Under 120 words per reply.`;
               </h2>
               <p className="text-xs text-slate-400 mb-6">
                 {data.hasActivity
-                  ? "Each skill is measured using a different NLP technique (shown below)"
+                  ? `Based on ${nickname}'s practice so far`
                   : "Scores are 0 until practice sessions are recorded"}
               </p>
               <div className="space-y-5">
                 {data.skills.map((skill) => (
                   <div key={skill.label} className="space-y-1.5">
                     <div className="flex items-center justify-between">
-                      <div>
-                        <span className="text-sm font-bold text-buddy-cocoa">{skill.label}</span>
-                        <span className="ml-2 text-[10px] font-semibold text-slate-400 italic">
-                          {skill.nlpNote}
-                        </span>
-                      </div>
+                      <span className="text-sm font-bold text-buddy-cocoa">{skill.label}</span>
                       <span className="text-sm font-extrabold" style={{ color: skill.color }}>
                         {skill.score}%
                       </span>
@@ -989,100 +969,6 @@ Be warm, supportive, specific, and concise. Under 120 words per reply.`;
             </motion.div>
           </motion.div>
         )}
-
-        {/* ── Tab: NLP Tech ── */}
-        {activeTab === "tech" && (
-          <motion.div variants={container} initial="hidden" animate="show" className="space-y-5">
-            <motion.div variants={item}
-              className="rounded-3xl border border-white/70 bg-white/85 p-6 shadow-card"
-            >
-              <h2 className="font-display text-lg font-bold text-buddy-cocoa mb-1">
-                🔬 NLP & Gen AI Stack
-              </h2>
-              <p className="text-xs text-slate-400 mb-6">
-                Every feature in BashaBuddy maps to a real NLP or Generative AI concept from your syllabus
-              </p>
-              <div className="grid gap-4 sm:grid-cols-2">
-                {NLP_MODELS.map((m) => (
-                  <div key={m.label}
-                    className="rounded-2xl border border-slate-100 bg-white/60 p-4 space-y-2"
-                  >
-                    <div className="flex items-center gap-2">
-                      <span className="text-xl">{m.icon}</span>
-                      <div>
-                        <p className="text-sm font-bold text-buddy-cocoa">{m.label}</p>
-                        <span className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${m.color}`}>
-                          {m.tech}
-                        </span>
-                      </div>
-                    </div>
-                    <p className="text-xs text-slate-500 leading-relaxed">{m.desc}</p>
-                  </div>
-                ))}
-              </div>
-            </motion.div>
-
-            {/* Syllabus mapping table */}
-            <motion.div variants={item}
-              className="rounded-3xl border border-white/70 bg-white/85 p-6 shadow-card overflow-x-auto"
-            >
-              <h2 className="font-display text-sm font-bold text-buddy-cocoa mb-4">
-                📚 Syllabus Coverage Map
-              </h2>
-              <table className="w-full text-xs border-collapse">
-                <thead>
-                  <tr className="border-b border-slate-200">
-                    <th className="text-left py-2 pr-4 font-bold text-slate-500 uppercase tracking-wide">App Feature</th>
-                    <th className="text-left py-2 pr-4 font-bold text-slate-500 uppercase tracking-wide">GenAI Module</th>
-                    <th className="text-left py-2 font-bold text-slate-500 uppercase tracking-wide">NLP Module</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {[
-                    ["Voice Coach (ASR)",        "M5 — Multimodal LLMs",       "M5 — ASR (Wav2Vec / Whisper)"],
-                    ["Voice Coach (TTS)",        "M5 — Multimodal LLMs",       "M5 — TTS (Tacotron)"],
-                    ["Prompt → Story/Lesson",    "M2 — Prompt Engineering",    "M4 — Abstractive Summarization"],
-                    ["Lesson MCQ / QA",          "M4 — Decoder GPT",           "M4 — QA Systems"],
-                    ["Vocabulary scoring",       "M2 — Structured prompts",    "M1 — Tokenization + Embeddings"],
-                    ["Pronunciation evaluation", "—",                           "M2 — Edit distance (ROUGE/F1)"],
-                    ["Video ranking",            "—",                           "M2 — Text Classification"],
-                    ["Fill-blank translation",   "M2 — Zero-shot prompting",   "M3 — GPT-3 / T5"],
-                    ["Indian language support",  "M5 — Low-resource language", "M5 — mBERT / IndicNLP"],
-                  ].map(([feature, genai, nlp]) => (
-                    <tr key={feature} className="border-b border-slate-100 hover:bg-slate-50/50">
-                      <td className="py-2.5 pr-4 font-semibold text-slate-700">{feature}</td>
-                      <td className="py-2.5 pr-4 text-slate-500">{genai}</td>
-                      <td className="py-2.5 text-slate-500">{nlp}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </motion.div>
-
-            {/* Architecture diagram (text) */}
-            <motion.div variants={item}
-              className="rounded-2xl border border-buddy-grape/20 bg-buddy-grape/5 p-5"
-            >
-              <h3 className="font-display text-sm font-bold text-buddy-cocoa mb-3">
-                🏗️ Data Flow Architecture
-              </h3>
-              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-600">
-                {[
-                  "Child speaks", "→", "Web Speech API (ASR)",
-                  "→", "Transcript text",
-                  "→", "Levenshtein + F1 scoring",
-                  "→", "GPT-4o-mini evaluation",
-                  "→", "Feedback + TTS",
-                  "→", "Parent Dashboard",
-                ].map((step, i) => (
-                  <span key={i}
-                    className={step === "→" ? "text-slate-300 text-base" : "rounded-xl bg-white/90 px-2.5 py-1 shadow-soft"}
-                  >{step}</span>
-                ))}
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
       </div>
     </div>
   );
@@ -1099,8 +985,8 @@ function ActivityLineChart({ days, mins }) {
   const padB = 28;
   const chartW = W - padL - padR;
   const chartH = H - padT - padB;
-  const maxV = Math.max(...mins);
   const goalMin = 20; // 20 min/day goal line
+  const maxV = Math.max(...mins) || goalMin; // a week with no practice still needs a scale
 
   // Map data to SVG coords
   const pts = mins.map((m, i) => ({
@@ -1129,7 +1015,7 @@ function ActivityLineChart({ days, mins }) {
   const goalY = padT + (1 - goalMin / maxV) * chartH;
 
   // Y-axis labels
-  const yLabels = [0, Math.round(maxV / 2), maxV];
+  const yLabels = [...new Set([0, Math.round(maxV / 2), maxV])];
 
   return (
     <div className="w-full overflow-x-auto">
@@ -1173,7 +1059,7 @@ function ActivityLineChart({ days, mins }) {
               x1={padL} y1={goalY} x2={W - padR} y2={goalY}
               stroke="#22c55e" strokeWidth="1.5" strokeDasharray="5 3" opacity="0.6"
             />
-            <text x={W - padR + 2} y={goalY + 3.5} fill="#22c55e" fontSize="8" fontWeight="700">
+            <text x={W - padR} y={goalY - 4} textAnchor="end" fill="#22c55e" fontSize="8" fontWeight="700">
               goal
             </text>
           </g>
