@@ -103,7 +103,7 @@ function Shelf({ books, failed, onDelete }) {
     return <p className="mt-8 text-center text-base text-slate-600">No books on your shelf yet.</p>;
   }
   return (
-    <ul className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-6">
+    <ul className="mt-8 flex flex-wrap justify-center gap-4 sm:gap-6">
       {books.map((book) => {
         const ready = book.status === "ready";
         const card = (
@@ -118,7 +118,7 @@ function Shelf({ books, failed, onDelete }) {
           </>
         );
         return (
-          <li key={book.id} className="flex flex-col rounded-2xl border border-white/60 bg-white/85 p-3 shadow-card">
+          <li key={book.id} className="flex w-[calc(50%-0.5rem)] flex-col rounded-2xl sm:w-56 border border-white/60 bg-white/85 p-3 shadow-card">
             {ready ? (
               <Link to={`/library/${book.id}`} className="block flex-1 rounded-xl">{card}</Link>
             ) : (
